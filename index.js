@@ -4,6 +4,7 @@
   }
 
   const BASE_WS_URL = 'ws://localhost:8080';
+  const START_PLACEMENT = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
   const TC_PRESETS = {
     bullet: { label: 'Bullet (1+0)', tc: 'bullet', base: 60, inc: 0 },
     bullet_2_1: { label: 'Bullet (2+1)', tc: 'bullet', base: 120, inc: 1 },
@@ -30,6 +31,7 @@
     pollTimer: null,
     hlTimer: null,
     lastRequestedFen: null,
+    lastPlacement: null,
     lastTurnWasMine: false,
     oppTurnStartMs: 0,
     lastOppThinkMs: 0,
@@ -284,13 +286,15 @@
     if (line.startsWith('info string human ')) {
       const tMatch = line.match(/thinkMs=(\d+)/);
       const rMatch = line.match(/remMs=(\d+)/);
+      const uMatch = line.match(/usedMs=(\d+)/);
       const cMatch = line.match(/cat=([A-Za-z]+)/);
-      const vMatch = line.match(/eVoc=([\d.]+)/);
+      const sMatch = line.match(/state=([A-Za-z]+)/);
       const bits = [];
       if (tMatch) bits.push(`Think ${formatMs(Number(tMatch[1]))}`);
       if (rMatch) bits.push(`Clock ${formatMs(Number(rMatch[1]))}`);
+      if (uMatch) bits.push(`Used ${formatMs(Number(uMatch[1]))}`);
       if (cMatch) bits.push(cMatch[1]);
-      if (vMatch) bits.push(`E[dU] ${vMatch[1]}`);
+      if (sMatch && sMatch[1] !== 'normal') bits.push(sMatch[1]);
       if (bits.length) setStatus(bits.join(' | '));
       return;
     }
@@ -310,6 +314,7 @@
     ws.onopen = () => {
       state.reconnectAttempts = 0;
       state.lastRequestedFen = null;
+      state.lastPlacement = null;
       send('ucinewgame');
       setStatus(`Ready (${state.botType})`);
     };
@@ -334,6 +339,13 @@
       return;
     }
     const fen = game.getFEN();
+    const placement = fen.split(' ')[0];
+    if (placement === START_PLACEMENT && state.lastPlacement && state.lastPlacement !== START_PLACEMENT) {
+      send('ucinewgame');
+      state.lastOppThinkMs = 0;
+    }
+    state.lastPlacement = placement;
+
     if (state.botType === 'human') {
       const preset = TC_PRESETS[state.timeControl] || TC_PRESETS.blitz;
       const domClock = readBottomClockMs();
@@ -541,12 +553,13 @@
 
     if (!state.socket && !state.reconnectTimer) connect();
     if (!state.autoRun || !myTurn || !state.canGo || state.isThinking) return;
+    if (state.botType === 'human' && document.hidden) return;
 
     const fen = game.getFEN();
     if (fen === state.lastRequestedFen) return;
 
     state.canGo = false;
-    const waitMs = state.botType === 'human' ? 60 : Math.round(state.delay * 1000);
+    const waitMs = state.botType === 'human' ? 20 : Math.round(state.delay * 1000);
     state.runTimer = setTimeout(() => {
       state.runTimer = null;
       if (state.destroyed) return;
