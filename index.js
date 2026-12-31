@@ -1,677 +1,588 @@
-const currentVersion = '2.0.0';
-var code;
-fetch("https://raw.githubusercontent.com/crazystuffofficial/chessAi/main/jQuery.js")
-  .then(jQueryScriptHandler => jQueryScriptHandler.text())
-  .then(jQueryScriptJS => {
-    eval(jQueryScriptJS);
-        function main() {
-          var engine = document.engine = {};
-          var chessAIVars = document.chessAIVars = {};
-          chessAIVars.autoMovePiece = false;
-          chessAIVars.autoRun = false;
-          chessAIVars.delay = 0.1;
-          chessAIVars.botType = 'aggressive'; // Default bot type
-          chessAIVars.targetElo = 1500;     // Default ELO for simulator
-
-          var chessAIFunctions = document.chessAIFunctions = {};
-
-
-          stop_b = stop_w = 0;
-          s_br = s_br2 = s_wr = s_wr2 = 0;
-          obs = "";
-          chessAIFunctions.rescan = function(lev) {
-            var ari = $("chess-board")
-              .find(".piece")
-              .map(function() {
-                return this.className;
-              })
-              .get();
-            jack = ari.map(f => f.substring(f.indexOf(' ') + 1));
-
-            function removeWord(arr, word) {
-              for (var i = 0; i < arr.length; i++) {
-                arr[i] = arr[i].replace(word, '');
-              }
-            }
-            removeWord(ari, 'square-');
-            jack = ari.map(f => f.substring(f.indexOf(' ') + 1));
-            for (var i = 0; i < jack.length; i++) {
-              jack[i] = jack[i].replace('br', 'r')
-                .replace('bn', 'n')
-                .replace('bb', 'b')
-                .replace('bq', 'q')
-                .replace('bk', 'k')
-                .replace('bb', 'b')
-                .replace('bn', 'n')
-                .replace('br', 'r')
-                .replace('bp', 'p')
-                .replace('wp', 'P')
-                .replace('wr', 'R')
-                .replace('wn', 'N')
-                .replace('wb', 'B')
-                .replace('br', 'R') // This was a duplicate, kept for consistency with original
-                .replace('wn', 'N') // This was a duplicate, kept for consistency with original
-                .replace('wb', 'B') // This was a duplicate, kept for consistency with original
-                .replace('wq', 'Q')
-                .replace('wk', 'K')
-                .replace('wb', 'B') // This was a duplicate, kept for consistency with original
-            }
-            str2 = "";
-            var count = 0,
-              str = "";
-            for (var j = 8; j > 0; j--) {
-              for (var i = 1; i < 9; i++) {
-                (str = (jack.find(el => el.includes([i] + [j])))) ? str = str.replace(/[^a-zA-Z]+/g, ''): str = "";
-                if (str == "") {
-                  count++;
-                  str = count.toString();
-                  if (!isNaN(str2.charAt(str2.length - 1))) str2 = str2.slice(0, -1);
-                  else {
-                    count = 1;
-                    str = count.toString()
-                  }
-                }
-                str2 += str;
-                if (i == 8) {
-                  count = 0;
-                  str2 += "/";
-                }
-              }
-            }
-            str2 = str2.slice(0, -1);
-            //str2=str2+" KQkq - 0"
-            color = "";
-            wk = wq = bk = bq = "0";
-            const move = $('vertical-move-list')
-              .children();
-            if (move.length < 2) {
-              stop_b = stop_w = s_br = s_br2 = s_wr = s_wr2 = 0;
-            }
-            if (stop_b != 1) {
-              if (move.find(".black.node:contains('K')")
-                .length) {
-                bk = "";
-                bq = "";
-                stop_b = 1;
-                console.log('debug secb');
-              }
-            } else {
-              bq = "";
-              bk = "";
-            }
-            if (stop_b != 1)(bk = (move.find(".black.node:contains('O-O'):not(:contains('O-O-O'))")
-              .length) ? "" : "k") ? (bq = (move.find(".black.node:contains('O-O-O')")
-              .length) ? bk = "" : "q") : bq = "";
-            if (s_br != 1) {
-              if (move.find(".black.node:contains('R')")
-                .text()
-                .match('[abcd]+')) {
-                bq = "";
-                s_br = 1
-              }
-            } else bq = "";
-            if (s_br2 != 1) {
-              if (move.find(".black.node:contains('R')")
-                .text()
-                .match('[hgf]+')) {
-                bk = "";
-                s_br2 = 1
-              }
-            } else bk = "";
-            if (stop_b == 0) {
-              if (s_br == 0)
-                if (move.find(".white.node:contains('xa8')")
-                  .length > 0) {
-                  bq = "";
-                  s_br = 1;
-                  console.log('debug b castle_r');
-                }
-              if (s_br2 == 0)
-                if (move.find(".white.node:contains('xh8')")
-                  .length > 0) {
-                  bk = "";
-                  s_br2 = 1;
-                  console.log('debug b castle_l');
-                }
-            }
-            if (stop_w != 1) {
-              if (move.find(".white.node:contains('K')")
-                .length) {
-                wk = "";
-                wq = "";
-                stop_w = 1;
-                console.log('debug secw');
-              }
-            } else {
-              wq = "";
-              wk = "";
-            }
-            if (stop_w != 1)(wk = (move.find(".white.node:contains('O-O'):not(:contains('O-O-O'))")
-              .length) ? "" : "K") ? (wq = (move.find(".white.node:contains('O-O-O')")
-              .length) ? wk = "" : "Q") : wq = "";
-            if (s_wr != 1) {
-              if (move.find(".white.node:contains('R')")
-                .text()
-                .match('[abcd]+')) {
-                wq = "";
-                s_wr = 1
-              }
-            } else wq = "";
-            if (s_wr2 != 1) {
-              if (move.find(".white.node:contains('R')")
-                .text()
-                .match('[hgf]+')) {
-                wk = "";
-                s_wr2 = 1
-              }
-            } else wk = "";
-            if (stop_w == 0) {
-              if (s_wr == 0)
-                if (move.find(".black.node:contains('xa1')")
-                  .length > 0) {
-                  wq = "";
-                  s_wr = 1;
-                  console.log('debug w castle_l');
-                }
-              if (s_wr2 == 0)
-                if (move.find(".black.node:contains('xh1')")
-                  .length > 0) {
-                  wk = "";
-                  s_wr2 = 1;
-                  console.log('debug w castle_r');
-                }
-            }
-            if ($('.coordinates')
-              .children()
-              .first()
-              .text() == 1) {
-              str2 = str2 + " b " + wk + wq + bk + bq;
-              color = "white";
-            } else {
-              str2 = str2 + " w " + wk + wq + bk + bq;
-              color = "black";
-            }
-            //console.log(str2);
-            return str2;
-          }
-
-          // FIX APPLIED HERE: Removed coordinate conversion and added z-index.
-          chessAIFunctions.color = function(dat) {
-            console.log("Coloring best move:", dat); // Added more descriptive log
-            response = dat;
-            var res1 = response.substring(0, 2); // e.g., 'e2'
-            var res2 = response.substring(2, 4); // e.g., 'e4'
-
-            if (chessAIVars.autoMovePiece == true) { // Changed from autoMove to autoMovePiece to match var name
-              chessAIFunctions.movePiece(res1, res2);
-            }
-            isThinking = false;
-
-             res1 = res1.replace("a", "1")
-              .replace("b", "2")
-              .replace("c", "3")
-              .replace("d", "4")
-              .replace("e", "5")
-              .replace("f", "6")
-              .replace("g", "7")
-              .replace("h", "8");
-            res2 = res2.replace("a", "1")
-              .replace("b", "2")
-              .replace("c", "3")
-              .replace("d", "4")
-              .replace("e", "5")
-              .replace("f", "6")
-              .replace("g", "7")
-              .replace("h", "8");
-	      document.querySelectorAll(".highlight").forEach(elem => {
-		      if(elem.style.backgroundColor == "black" || elem.style.backgroundColor == "green"){
-			      elem.remove();
-		      }
-	      })
-$('<div class="highlight square-' + res1 + '" style="background-color: black; opacity: 0.8;" data-test-element="highlight"></div>')
-  .insertAfter($('wc-chess-board').first().children('.element-pool').first())
-  .delay(1800)
-  .queue(function(next) {
-    if(this && $(this)){
-    $(this).remove();
-    next(); 
-    }
-  });
-
-$('<div class="highlight square-' + res2 + '" style="background-color: green; opacity: 0.8;" data-test-element="highlight"></div>')
-  .insertAfter($('wc-chess-board').first().children('.element-pool').first())
-  .delay(1800)
-  .queue(function(next) {
-    if(this && $(this)){
-    $(this).remove();
-    next(); 
-    }
-  });
-
-
-          }
-
-          chessAIFunctions.movePiece = function(from, to) {
-            for (var each = 0; each < $('wc-chess-board')[0].game.getLegalMoves().length; each++) {
-              if ($('wc-chess-board')[0].game.getLegalMoves()[each].from == from) {
-                if ($('wc-chess-board')[0].game.getLegalMoves()[each].to == to) {
-                  var move = $('wc-chess-board')[0].game.getLegalMoves()[each];
-                  $('wc-chess-board')[0].game.move({
-                    ...move,
-                    promotion: 'q', // Default to queen promotion if not specified, can be 'false' for non-promo
-                    animate: false,
-                    userGenerated: true
-                  });
-                }
-              }
-            }
-          }
-
-// Initialize WebSocket
-engine.engine = {
-  socket: null,
-  
-  sendMessage: function(message) {
-    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
-      this.socket.send(message);
-    } else {
-      console.log("WebSocket is not open. Message not sent: " + message);
-    }
-  },
-  
-  initializeSocket: function(url) {
-    // Close existing socket if any before creating a new one.
-    // This is mostly handled by reloadChessEngine, but as a safeguard:
-    if (this.socket && (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING)) {
-        console.log("Closing pre-existing socket in initializeSocket.");
-        this.socket.onopen = null; 
-        this.socket.onmessage = null;
-        this.socket.onerror = null;
-        this.socket.onclose = null; 
-        this.socket.close();
-    }
-
-    this.socket = new WebSocket(url);
-    console.log("Attempting to connect to WebSocket: " + url);
-    
-    this.socket.onmessage = (e) => parser(e);
-    this.socket.onerror = (e) => {
-        console.log("WebSocket Error: ", e);
-        isThinking = false; // Ensure spinner stops on error
-        chessAIFunctions.spinner();
-    }
-    
-    this.socket.onopen = () => {
-      console.log("WebSocket connected to " + url);
-      this.sendMessage('ucinewgame'); // Send ucinewgame on new connection
-    };
-
-    this.socket.onclose = (e) => {
-        console.log("WebSocket closed. Code:", e.code, "Reason:", e.reason, "Was Clean:", e.wasClean);
-        isThinking = false; // Ensure spinner stops
-        chessAIFunctions.spinner();
-    };
+(() => {
+  if (window.chessAIFunctions && typeof window.chessAIFunctions.destroy === 'function') {
+    window.chessAIFunctions.destroy();
   }
-};
 
-// New parser function for WebSocket messages
-function parser(e) {
-  if (e.data.includes('bestmove')) {
-    console.log("Received from engine: " + e.data);
-    const parts = e.data.split(' ');
-    if (parts.length > 1 && parts[0] === 'bestmove') {
-        const move = parts[1];
-        if (move && move !== '(none)') {
-            chessAIFunctions.color(move);
-        } else {
-            console.log("Engine returned no move or (none).");
-        }
+  const BASE_WS_URL = 'ws://localhost:8080';
+  const TC_PRESETS = {
+    bullet: { label: 'Bullet (1+0)', tc: 'bullet', base: 60, inc: 0 },
+    bullet_2_1: { label: 'Bullet (2+1)', tc: 'bullet', base: 120, inc: 1 },
+    blitz: { label: 'Blitz (3+0)', tc: 'blitz', base: 180, inc: 0 },
+    blitz_5_0: { label: 'Blitz (5+0)', tc: 'blitz', base: 300, inc: 0 },
+    rapid: { label: 'Rapid (10+0)', tc: 'rapid', base: 600, inc: 0 },
+    rapid_15_10: { label: 'Rapid (15+10)', tc: 'rapid', base: 900, inc: 10 }
+  };
+
+  const state = {
+    autoMovePiece: false,
+    autoRun: false,
+    delay: 0.2,
+    depth: 10,
+    botType: 'human',
+    targetElo: 1500,
+    timeControl: 'blitz',
+    socket: null,
+    isThinking: false,
+    canGo: true,
+    reconnectAttempts: 0,
+    reconnectTimer: null,
+    runTimer: null,
+    pollTimer: null,
+    hlTimer: null,
+    lastRequestedFen: null,
+    lastTurnWasMine: false,
+    oppTurnStartMs: 0,
+    lastOppThinkMs: 0,
+    destroyed: false
+  };
+
+  const ui = {};
+  const styleEl = document.createElement('style');
+  styleEl.dataset.aiStyle = '1';
+  styleEl.textContent = `
+    #aiPanel {
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      margin-top: 8px;
+      background: #1e2329;
+      color: #e6edf3;
+      border: 1px solid #3b4450;
+      border-radius: 6px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+      line-height: 1.4;
     }
-    isThinking = false;
-  } else if (e.data.includes('info string') || e.data.includes('uciok') || e.data.includes('readyok')) {
-    console.log("Received info from engine: " + e.data);
-  }
-  // Potentially handle other UCI messages if needed
-}
-
-// Reloads the chess engine by re-establishing the WebSocket connection
-chessAIFunctions.reloadChessEngine = function() {
-  console.log("Reloading the chess engine with new settings!");
-  if (engine.engine.socket && engine.engine.socket.readyState !== WebSocket.CLOSED) {
-    engine.engine.socket.close();
-  }
-  isThinking = false; // Reset thinking state
-  chessAIFunctions.loadChessEngine(); // This will use updated chessAIVars
-};
-
-// Loads the chess engine by initializing a WebSocket connection
-chessAIFunctions.loadChessEngine = function() {
-  const baseSocketUrl = 'ws://localhost:8080'; // Your base WebSocket URL
-  let path;
-
-  const selectedBotType = chessAIVars.botType || 'aggressive';
-  const targetElo = chessAIVars.targetElo || 1500;
-
-switch (selectedBotType) {
-  case 'defensive':
-    path = '/ws/defensive';
-    break;
-  case 'brilliant':
-    path = '/ws/brilliant';
-    break;
-  case 'human': // ADDED THIS CASE
-    path = '/ws/human';
-    break;
-  case 'elo_simulator':
-    path = `/ws/elo_simulator?elo=${targetElo}`;
-    break;
-  case 'draw_seeker':
-    path = '/ws/draw_seeker';
-    break;
-  case 'aggressive':
-  default:
-    path = '/ws'; // Server defaults /ws to aggressive, or use /ws/aggressive
-    break;
-}
-  const socketUrl = baseSocketUrl + path;
-  engine.engine.initializeSocket(socketUrl);
-  // Removed console.log("Loaded chess engine") as initializeSocket logs connection attempt.
-};
-
-// Sends FEN position and depth commands to the WebSocket
-chessAIFunctions.runChessEngine = function(depth) {
-  if (!engine.engine.socket || engine.engine.socket.readyState !== WebSocket.OPEN) {
-      console.log("WebSocket not ready. Cannot run engine. Attempting to reload.");
-      chessAIFunctions.reloadChessEngine(); // Try to re-establish connection
-      // Optionally, queue the command or notify user. For now, just log and reload.
-      // Display a message to the user that connection is being re-established.
-      $('#overlay')[0].innerHTML = '<div style="color:yellow; text-align:center; padding-top: 20px;">Connection lost. Reconnecting...</div>' + $('#overlay')[0].innerHTML;
-      setTimeout(() => {
-          if ($('#overlay')[0].innerHTML.includes('Reconnecting')) {
-             $('#overlay')[0].innerHTML = $('#overlay')[0].innerHTML.replace('<div style="color:yellow; text-align:center; padding-top: 20px;">Connection lost. Reconnecting...</div>', '');
-          }
-      }, 3000);
-      return;
-  }
-  var fen = $('wc-chess-board')[0].game.getFEN();  
-  engine.engine.sendMessage(`position fen ${fen}`);
-  console.log("Sent to engine: " + `position fen ${fen}`);
-  isThinking = true;
-  chessAIFunctions.spinner(); // Show spinner immediately
-  engine.engine.sendMessage(`go depth ${depth}`);
-  console.log("Sent to engine: " + `go depth ${depth}`);
-  lastValue = depth; // Ensure lastValue is updated when runChessEngine is called
-};
-
-
-          var lastValue = 1; // Default depth
-          chessAIFunctions.autoRun = function(lstValue) {
-            if ($('wc-chess-board')[0].game.getTurn() == $('wc-chess-board')[0].game.getPlayingAs()) {
-              chessAIFunctions.runChessEngine(lstValue);
-            }
-          }
-
-          chessAIFunctions.spinner = function() {
-            if (isThinking == true) {
-              $('#overlay')[0].style.display = 'block';
-            }
-            if (isThinking == false) {
-              $('#overlay')[0].style.display = 'none';
-            }
-          }
-
-          let dynamicStyles = null;
-
-          function addAnimation(body) {
-            if (!dynamicStyles) {
-              dynamicStyles = document.createElement('style');
-              dynamicStyles.type = 'text/css';
-              document.head.appendChild(dynamicStyles);
-            }
-            dynamicStyles.sheet.insertRule(body, dynamicStyles.sheet.cssRules.length); // Use cssRules.length
-          }
-
-
-          var loaded = false;
-          chessAIFunctions.loadEx = function() {
-            try {
-              var tmpStyle;
-              var tmpDiv;
-
-              var div = document.createElement('div');
-              var content = `<div style="margin: 0 0 0 8px;">
-<br>
-<label for="botType" style="color: green;">Bot Type:</label>
-<select id="botType" name="botType" style="background-color: black; color: green; border: 1px solid green; margin-left: 5px;">
-  <option value="aggressive">Aggressive</option>
-  <option value="defensive">Defensive</option>
-  <option value="human">Human</option> <!-- ADDED THIS LINE -->
-  <option value="brilliant">Brilliant</option>
-  <option value="elo_simulator">ELO Simulator</option>
-  <option value="draw_seeker">Draw Seeker</option>
-</select><br>
-<div id="eloSimulatorSettings" style="display:none; margin-top: 5px;">
-  <label for="eloValue" style="color: green;">Target ELO:</label>
-  <input type="number" id="eloValue" name="eloValue" min="400" max="3000" style="background-color: black; color: green; border: 1px solid green; width: 60px; margin-left: 5px;">
-  <label for="eloValue" style="color: #aaa; font-size: smaller;"> (400-3000)</label><br>
-</div>
-<input type="checkbox" id="autoRun" name="autoRun" value="false">
-<label for="autoRun"> Enable auto run</label><br>
-<input type="checkbox" id="autoMove" name="autoMove" value="false">
-<label for="autoMove"> Enable auto move piece</label><br>
-<input type="number" id="timeDelay" name="timeDelay" min="0.1" step="0.1" value="0.1">
-<label for="timeDelay"> Auto Run Delay (Seconds)</label><br>
-<input type="number" id="depth" name="depth" min="1" max="8000" value="` + lastValue + `">
-<label for="depth"> Set Depth</label>
-</div>`;
-              div.innerHTML = content;
-              div.setAttribute('style', 'background-color:black; height:auto; color: green; padding-bottom: 10px;');
-              div.setAttribute('id', 'settingsContainer');
-
-              $('wc-chess-board')[0].parentElement.parentElement.appendChild(div);
-
-              // Set initial UI values from chessAIVars
-              $('#botType').val(chessAIVars.botType);
-              if (chessAIVars.botType === 'elo_simulator') {
-                $('#eloSimulatorSettings').show();
-              }
-              $('#eloValue').val(chessAIVars.targetElo);
-              $('#autoRun').prop('checked', chessAIVars.autoRun);
-              $('#autoMove').prop('checked', chessAIVars.autoMovePiece);
-              $('#timeDelay').val(chessAIVars.delay);
-              $('#depth').val(lastValue);
-
-
-              // Event listeners for new controls
-              $('#botType').on('change', function() {
-                chessAIVars.botType = $(this).val();
-                if (chessAIVars.botType === 'elo_simulator') {
-                  $('#eloSimulatorSettings').show();
-                } else {
-                  $('#eloSimulatorSettings').hide();
-                }
-                alert("Bot type changed to: " + chessAIVars.botType + ". Reloading engine.");
-                document.chessAIFunctions.reloadChessEngine();
-              });
-
-              $('#eloValue').on('change', function() {
-                var newElo = parseInt($(this).val(), 10);
-                if (newElo >= 400 && newElo <= 3000) {
-                    chessAIVars.targetElo = newElo;
-                    if (chessAIVars.botType === 'elo_simulator') {
-                        alert("Target ELO changed to: " + chessAIVars.targetElo + ". Reloading engine.");
-                        document.chessAIFunctions.reloadChessEngine();
-                    }
-                } else {
-                    alert("ELO value must be between 400 and 3000.");
-                    $(this).val(chessAIVars.targetElo); // Reset to previous valid ELO
-                }
-              });
-
-
-              //spinnerContainer
-              var spinCont = document.createElement('div');
-              spinCont.setAttribute('style', 'display:none;'); // Initially hidden
-              spinCont.setAttribute('id', 'overlay');
-              // Prepend spinner to body or a fixed position container if it should overlay everything
-              // For now, prepending to the settings div as in original logic
-              div.prepend(spinCont);
-
-              //spinner
-              var spinr = document.createElement('div')
-              spinr.setAttribute('style', `
-      margin: 50px auto; /* Centered with margin */
-      height: 64px;
-      width: 64px;
-      animation: rotate 0.8s infinite linear;
-      border: 5px solid green;
-      border-right-color: transparent;
+    #aiPanel * { box-sizing: border-box; }
+    .aiRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .aiField { display: flex; flex-direction: column; gap: 4px; flex: 1 1 120px; min-width: 0; }
+    .aiField label { color: #9aa7b6; font-size: 12px; }
+    .aiControl {
+      width: 100%;
+      min-height: 36px;
+      padding: 6px 8px;
+      background: #272e36;
+      color: #e6edf3;
+      border: 1px solid #3b4450;
+      border-radius: 4px;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    .aiControl:focus-visible, .aiBtn:focus-visible, .aiCheck input:focus-visible {
+      outline: 2px solid #58a6ff;
+      outline-offset: 2px;
+    }
+    .aiCheck { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; color: #e6edf3; }
+    .aiCheck input { width: 16px; height: 16px; accent-color: #266b40; margin: 0; }
+    .aiStatus {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      background: #161b20;
+      border: 1px solid #2d353e;
+      border-radius: 4px;
+      color: #9aa7b6;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      min-height: 32px;
+    }
+    .aiSpin {
+      width: 14px;
+      height: 14px;
+      flex: 0 0 14px;
+      border: 2px solid #3b4450;
+      border-top-color: #e6edf3;
       border-radius: 50%;
-      `);
-              spinCont.appendChild(spinr);
-              addAnimation(`@keyframes rotate {
-               0% {
-                 transform: rotate(0deg);
-                }
-             100% {
-                 transform: rotate(360deg);
-                }
-                       }`);
+      animation: aiRotate 0.75s linear infinite;
+      opacity: 0;
+      transition: opacity 150ms ease-out;
+    }
+    .aiSpin.on { opacity: 1; }
+    .aiBtn {
+      min-height: 40px;
+      padding: 8px 14px;
+      background: #266b40;
+      color: #f1f5f9;
+      border: 1px solid #2f7d4c;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 150ms ease-out;
+    }
+    .aiBtn:hover { background: #215d37; }
+    .aiBtn:active { background: #1a4d2e; }
+    .aiHidden { display: none; }
+    @keyframes aiRotate { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      .aiSpin { animation: none; }
+      .aiBtn, .aiSpin { transition: none; }
+    }
+  `;
 
+  function setStatus(text) {
+    if (ui.statusText) ui.statusText.textContent = text;
+  }
 
-              //Reload Button
-              var reSty = `
-      #relButDiv {
-       position: relative;
-       text-align: center;
-       margin: 8px 0 8px 0; /* Adjusted margin */
+  function setThinking(flag) {
+    state.isThinking = flag;
+    if (ui.spinner) ui.spinner.classList.toggle('on', flag);
+  }
+
+  function formatMs(ms) {
+    const s = Math.max(0, Math.round(ms / 100) / 10);
+    if (s < 60) return `${s.toFixed(1)}s`;
+    const m = Math.floor(s / 60);
+    const rem = Math.floor(s % 60);
+    return `${m}:${String(rem).padStart(2, '0')}`;
+  }
+
+  function parseClockMs(raw) {
+    if (!raw) return null;
+    const t = raw.trim();
+    const hms = t.match(/^(\d+):(\d{2}):(\d{2}(?:\.\d+)?)$/);
+    if (hms) return (Number(hms[1]) * 3600 + Number(hms[2]) * 60 + Number(hms[3])) * 1000;
+    const ms = t.match(/^(\d+):(\d{2}(?:\.\d+)?)$/);
+    if (ms) return (Number(ms[1]) * 60 + Number(ms[2])) * 1000;
+    const sec = t.match(/^(\d+(?:\.\d+)?)$/);
+    return sec ? Number(sec[1]) * 1000 : null;
+  }
+
+  function readBottomClockMs() {
+    const el =
+      document.querySelector('.clock-bottom .clock-time-monospace') ||
+      document.querySelector('.board-layout-bottom [data-cy="clock-time"]');
+    return el ? parseClockMs(el.textContent) : null;
+  }
+
+  function getBoardGame() {
+    const board = document.querySelector('wc-chess-board');
+    return board && board.game ? board.game : null;
+  }
+
+  function clearHighlights() {
+    if (state.hlTimer) {
+      clearTimeout(state.hlTimer);
+      state.hlTimer = null;
+    }
+    const old = document.querySelectorAll('[data-ai-highlight="1"]');
+    for (let i = 0; i < old.length; i++) old[i].remove();
+  }
+
+  function sqToNum(sq) {
+    return `${sq.charCodeAt(0) - 96}${sq[1]}`;
+  }
+
+  function highlightMove(uci) {
+    if (!uci || uci.length < 4) return;
+    clearHighlights();
+    const board = document.querySelector('wc-chess-board');
+    if (!board) return;
+    const anchor = board.querySelector('.element-pool');
+    const fromNode = document.createElement('div');
+    const toNode = document.createElement('div');
+    fromNode.className = `highlight square-${sqToNum(uci.slice(0, 2))}`;
+    toNode.className = `highlight square-${sqToNum(uci.slice(2, 4))}`;
+    fromNode.dataset.aiHighlight = '1';
+    toNode.dataset.aiHighlight = '1';
+    fromNode.style.cssText = 'background-color:#1e293b;opacity:0.7;';
+    toNode.style.cssText = 'background-color:#266b40;opacity:0.72;';
+
+    if (anchor && anchor.parentNode) {
+      anchor.parentNode.insertBefore(fromNode, anchor.nextSibling);
+      anchor.parentNode.insertBefore(toNode, anchor.nextSibling);
+    } else {
+      board.appendChild(fromNode);
+      board.appendChild(toNode);
+    }
+    state.hlTimer = setTimeout(clearHighlights, 1800);
+  }
+
+  function movePiece(uci) {
+    const game = getBoardGame();
+    if (!game || !uci || uci.length < 4) return;
+    const from = uci.slice(0, 2);
+    const to = uci.slice(2, 4);
+    const promo = uci.length >= 5 ? uci[4] : null;
+    const legal = game.getLegalMoves();
+    for (let i = 0; i < legal.length; i++) {
+      const m = legal[i];
+      if (m.from === from && m.to === to && (!promo || !m.promotion || m.promotion === promo)) {
+        game.move({ ...m, promotion: promo || m.promotion || 'q', animate: false, userGenerated: true });
+        break;
       }
-      #relEngBut {
-      position: relative;
-			color: green; /* Ensure text is green */
-			background-color: black;
-			font-size: 19px;
-			border: 1px solid green;
-			padding: 15px 50px;
-      letter-spacing: 1px;
-			cursor: pointer
-		  }
-		  #relEngBut:hover {
-			color: black;
-			background-color: green;
-		  }
-      #relEngBut:active {
-      background-color: black; /* Revert to black on active */
-      color: green; /* Text green on active */
-      transform: translateY(4px);
-     }`;
-              var reBut = `<button type="button" name="reloadEngine" id="relEngBut" onclick="document.chessAIFunctions.reloadChessEngine()">Reload Chess Engine</button>`;
-              tmpDiv = document.createElement('div');
-              var relButDiv = document.createElement('div');
-              relButDiv.id = 'relButDiv';
-              tmpDiv.innerHTML = reBut;
-              reBut = tmpDiv.firstChild;
-
-              tmpStyle = document.createElement('style');
-              tmpStyle.innerHTML = reSty;
-              document.head.append(tmpStyle);
-
-              relButDiv.append(reBut);
-              div.append(relButDiv); // Append reload button div to the main settings div
-              loaded = true;
-            } catch (error) {
-              console.log("Error in loadEx:", error);
-            }
-          }
-
-
-          function other(delay) {
-            var endTime = Date.now() + delay;
-            var timer = setInterval(() => {
-              if (Date.now() >= endTime) {
-                chessAIFunctions.autoRun(lastValue); // Use global lastValue
-                canGo = true;
-                clearInterval(timer);
-              }
-            }, 0);
-          }
-
-          const waitForChessBoard = setInterval(() => {
-            if (document.querySelector('wc-chess-board') && document.querySelector('wc-chess-board').game) {
-                if (loaded) {
-                    chessAIVars.autoRun = $('#autoRun').prop('checked'); // Use .prop for checkboxes
-                    chessAIVars.autoMovePiece = $('#autoMove').prop('checked');
-                    chessAIVars.delay = parseFloat($('#timeDelay').val()); // Use parseFloat
-                    
-                    var currentDepthVal = parseInt($('#depth').val(), 10);
-                    if (!isNaN(currentDepthVal) && currentDepthVal >= 1 && currentDepthVal <= 8000) {
-                        chessAIVars.depth = currentDepthVal;
-                    } else {
-                         // Reset to last valid value or default if input is invalid
-                        $('#depth').val(lastValue);
-                        chessAIVars.depth = lastValue;
-                    }
-
-                    chessAIFunctions.spinner(); // Update spinner based on isThinking
-
-                    if ($('wc-chess-board')[0].game.getTurn() == $('wc-chess-board')[0].game.getPlayingAs()) {
-                        myTurn = true;
-                    } else {
-                        myTurn = false;
-                    }
-                } else {
-                    chessAIFunctions.loadEx();
-                }
-
-                if (!engine.engine.socket || engine.engine.socket.readyState === WebSocket.CLOSED || engine.engine.socket.readyState === WebSocket.CLOSING) {
-                  // If socket is not initialized, or closed/closing, try to load/reload it.
-                  // Avoid calling if it's already connecting.
-                  if (!engine.engine.socket || engine.engine.socket.readyState !== WebSocket.CONNECTING) {
-                       console.log("WebSocket connection issue detected in interval. Attempting reload.");
-                       chessAIFunctions.reloadChessEngine();
-                  }
-                }
-
-                if (chessAIVars.autoRun == true && canGo == true && isThinking == false && myTurn) {
-                    canGo = false;
-                    if (lastValue != chessAIVars.depth) {
-                        lastValue = chessAIVars.depth;
-                        alert("Depth set to " + lastValue);
-                    }
-                    var currentDelay = chessAIVars.delay != undefined ? chessAIVars.delay * 1000 : 100; // Default to 100ms if undefined
-                    other(currentDelay);
-                }
-            } else {
-                // console.log("Waiting for chess board element to load...");
-            }
-          }, 100);
-        }
-        var isThinking = false
-        var canGo = true;
-        var myTurn = false;
-        main();
-        // Initial load of the engine is handled by reloadChessEngine, which calls loadChessEngine
-        // loadChessEngine uses chessAIVars for botType and ELO
-        document.chessAIFunctions.reloadChessEngine();
-      })
-      .catch(error => {
-        console.error("Failed to load jQuery:", error);
-        // Fallback or error message to user
-        document.body.innerHTML = "<h1 style='color:red;'>Error: Could not load essential script (jQuery). Please check your internet connection or contact support.</h1>";
-      });
-
-// This interval was outside, keep it that way.
-// It seems to target '.highlight' not '.highlightMove' as created by the script.
-// If it's for chess.com's own highlights, it might be fine.
-// Changed to querySelectorAll and loop correctly.
-/*
-setInterval(function(){
-  if(document.querySelector("div.highlight")){ // Check if any element with class 'highlight' exists
-    var highlightSquareMoves = document.querySelectorAll("div.highlight"); // Corrected variable name
-    for(var i = 0; i < highlightSquareMoves.length; i++){ // Corrected loop condition
-      highlightSquareMoves[i].remove(); // Correctly remove each element
     }
   }
-}, 0); 
-*/
-// Interval of 0 is very aggressive, consider 50 or 100ms if it causes performance issues
+
+  function buildWsUrl() {
+    const preset = TC_PRESETS[state.timeControl] || TC_PRESETS.blitz;
+    if (state.botType === 'defensive') return `${BASE_WS_URL}/ws/defensive`;
+    if (state.botType === 'brilliant') return `${BASE_WS_URL}/ws/brilliant`;
+    if (state.botType === 'draw_seeker') return `${BASE_WS_URL}/ws/draw_seeker`;
+    if (state.botType === 'elo_simulator') return `${BASE_WS_URL}/ws/elo_simulator?elo=${state.targetElo}`;
+    if (state.botType === 'human') {
+      return `${BASE_WS_URL}/ws/human?elo=${state.targetElo}&tc=${preset.tc}&base=${preset.base}&inc=${preset.inc}`;
+    }
+    return `${BASE_WS_URL}/ws/aggressive`;
+  }
+
+  function send(msg) {
+    if (state.socket && state.socket.readyState === WebSocket.OPEN) state.socket.send(msg);
+  }
+
+  function scheduleReconnect() {
+    if (state.destroyed || state.reconnectTimer) return;
+    const wait = Math.min(8000, 500 * Math.pow(2, state.reconnectAttempts));
+    state.reconnectAttempts = Math.min(state.reconnectAttempts + 1, 5);
+    setStatus(`Disconnected, retrying in ${(wait / 1000).toFixed(1)}s`);
+    state.reconnectTimer = setTimeout(() => {
+      state.reconnectTimer = null;
+      connect();
+    }, wait);
+  }
+
+  function closeSocket() {
+    if (state.reconnectTimer) {
+      clearTimeout(state.reconnectTimer);
+      state.reconnectTimer = null;
+    }
+    if (state.runTimer) {
+      clearTimeout(state.runTimer);
+      state.runTimer = null;
+    }
+    state.canGo = true;
+    const ws = state.socket;
+    state.socket = null;
+    if (ws) {
+      ws.onopen = null;
+      ws.onmessage = null;
+      ws.onerror = null;
+      ws.onclose = null;
+      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) ws.close();
+    }
+  }
+
+  function handleMessage(ev) {
+    const line = typeof ev.data === 'string' ? ev.data : '';
+    if (line.startsWith('bestmove ')) {
+      setThinking(false);
+      state.canGo = true;
+      const move = line.split(/\s+/)[1];
+      if (move && move !== '(none)') {
+        highlightMove(move);
+        if (state.autoMovePiece) movePiece(move);
+        if (!ui.statusText.textContent.startsWith('Think ')) setStatus(`Move: ${move}`);
+      } else {
+        setStatus('No legal move returned');
+      }
+      return;
+    }
+    if (line.startsWith('info string human ')) {
+      const tMatch = line.match(/thinkMs=(\d+)/);
+      const rMatch = line.match(/remMs=(\d+)/);
+      const cMatch = line.match(/cat=([A-Za-z]+)/);
+      const vMatch = line.match(/eVoc=([\d.]+)/);
+      const bits = [];
+      if (tMatch) bits.push(`Think ${formatMs(Number(tMatch[1]))}`);
+      if (rMatch) bits.push(`Clock ${formatMs(Number(rMatch[1]))}`);
+      if (cMatch) bits.push(cMatch[1]);
+      if (vMatch) bits.push(`E[dU] ${vMatch[1]}`);
+      if (bits.length) setStatus(bits.join(' | '));
+      return;
+    }
+    if (line.startsWith('info string ')) {
+      setStatus(line.slice(12));
+    }
+  }
+
+  function connect() {
+    if (state.destroyed) return;
+    closeSocket();
+    const url = buildWsUrl();
+    setStatus('Connecting...');
+    const ws = new WebSocket(url);
+    state.socket = ws;
+
+    ws.onopen = () => {
+      state.reconnectAttempts = 0;
+      state.lastRequestedFen = null;
+      send('ucinewgame');
+      setStatus(`Ready (${state.botType})`);
+    };
+    ws.onmessage = handleMessage;
+    ws.onerror = () => {
+      setThinking(false);
+      state.canGo = true;
+    };
+    ws.onclose = () => {
+      setThinking(false);
+      state.canGo = true;
+      if (state.socket === ws) state.socket = null;
+      scheduleReconnect();
+    };
+  }
+
+  function runEngine(depth) {
+    const game = getBoardGame();
+    if (!game) return;
+    if (!state.socket || state.socket.readyState !== WebSocket.OPEN) {
+      connect();
+      return;
+    }
+    const fen = game.getFEN();
+    if (state.botType === 'human') {
+      const preset = TC_PRESETS[state.timeControl] || TC_PRESETS.blitz;
+      const domClock = readBottomClockMs();
+      if (domClock !== null) {
+        send(`clock ${Math.round(domClock)} ${preset.inc * 1000} ${Math.round(state.lastOppThinkMs)}`);
+      }
+    }
+    state.lastRequestedFen = fen;
+    send(`position fen ${fen}`);
+    setThinking(true);
+    send(`go depth ${depth}`);
+  }
+
+  function syncVisibility() {
+    const isHuman = state.botType === 'human';
+    const needsElo = isHuman || state.botType === 'elo_simulator';
+    if (ui.eloWrap) ui.eloWrap.classList.toggle('aiHidden', !needsElo);
+    if (ui.tcWrap) ui.tcWrap.classList.toggle('aiHidden', !isHuman);
+    if (ui.delayWrap) ui.delayWrap.classList.toggle('aiHidden', isHuman);
+  }
+
+  function makeEl(tag, attrs, text) {
+    const el = document.createElement(tag);
+    if (attrs) {
+      const keys = Object.keys(attrs);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (k === 'className') el.className = attrs[k];
+        else el.setAttribute(k, attrs[k]);
+      }
+    }
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
+  function mountUi(board) {
+    if (ui.root) return;
+    document.head.appendChild(styleEl);
+
+    const root = makeEl('div', { id: 'aiPanel' });
+    const statusRow = makeEl('div', { className: 'aiStatus', role: 'status', 'aria-live': 'polite' });
+    const statusText = makeEl('span', null, 'Initializing...');
+    const spinner = makeEl('span', { className: 'aiSpin', 'aria-hidden': 'true' });
+    statusRow.appendChild(statusText);
+    statusRow.appendChild(spinner);
+
+    const topRow = makeEl('div', { className: 'aiRow' });
+
+    const botWrap = makeEl('div', { className: 'aiField' });
+    const botLabel = makeEl('label', { for: 'aiBotType' }, 'Bot type');
+    const botSel = makeEl('select', { id: 'aiBotType', className: 'aiControl' });
+    const bots = [
+      ['human', 'Human'],
+      ['aggressive', 'Aggressive'],
+      ['defensive', 'Defensive'],
+      ['brilliant', 'Brilliant'],
+      ['elo_simulator', 'ELO simulator'],
+      ['draw_seeker', 'Draw seeker']
+    ];
+    for (let i = 0; i < bots.length; i++) {
+      botSel.appendChild(makeEl('option', { value: bots[i][0] }, bots[i][1]));
+    }
+    botSel.value = state.botType;
+    botWrap.appendChild(botLabel);
+    botWrap.appendChild(botSel);
+
+    const tcWrap = makeEl('div', { className: 'aiField' });
+    const tcLabel = makeEl('label', { for: 'aiTimeControl' }, 'Time control');
+    const tcSel = makeEl('select', { id: 'aiTimeControl', className: 'aiControl' });
+    const tcKeys = Object.keys(TC_PRESETS);
+    for (let i = 0; i < tcKeys.length; i++) {
+      const k = tcKeys[i];
+      tcSel.appendChild(makeEl('option', { value: k }, TC_PRESETS[k].label));
+    }
+    tcSel.value = state.timeControl;
+    tcWrap.appendChild(tcLabel);
+    tcWrap.appendChild(tcSel);
+
+    const eloWrap = makeEl('div', { className: 'aiField' });
+    const eloLabel = makeEl('label', { for: 'aiElo' }, 'Target ELO (400-3200)');
+    const eloInput = makeEl('input', { id: 'aiElo', className: 'aiControl', type: 'number', min: '400', max: '3200', step: '50' });
+    eloInput.value = String(state.targetElo);
+    eloWrap.appendChild(eloLabel);
+    eloWrap.appendChild(eloInput);
+
+    topRow.appendChild(botWrap);
+    topRow.appendChild(tcWrap);
+    topRow.appendChild(eloWrap);
+
+    const midRow = makeEl('div', { className: 'aiRow' });
+
+    const depthWrap = makeEl('div', { className: 'aiField' });
+    const depthLabel = makeEl('label', { for: 'aiDepth' }, 'Depth (1-20)');
+    const depthInput = makeEl('input', { id: 'aiDepth', className: 'aiControl', type: 'number', min: '1', max: '20', step: '1' });
+    depthInput.value = String(state.depth);
+    depthWrap.appendChild(depthLabel);
+    depthWrap.appendChild(depthInput);
+
+    const delayWrap = makeEl('div', { className: 'aiField' });
+    const delayLabel = makeEl('label', { for: 'aiDelay' }, 'Auto run delay (s)');
+    const delayInput = makeEl('input', { id: 'aiDelay', className: 'aiControl', type: 'number', min: '0.1', max: '30', step: '0.1' });
+    delayInput.value = String(state.delay);
+    delayWrap.appendChild(delayLabel);
+    delayWrap.appendChild(delayInput);
+
+    midRow.appendChild(depthWrap);
+    midRow.appendChild(delayWrap);
+
+    const optRow = makeEl('div', { className: 'aiRow' });
+    const autoRunWrap = makeEl('label', { className: 'aiCheck', for: 'aiAutoRun' });
+    const autoRunCb = makeEl('input', { id: 'aiAutoRun', type: 'checkbox' });
+    autoRunCb.checked = state.autoRun;
+    autoRunWrap.appendChild(autoRunCb);
+    autoRunWrap.appendChild(makeEl('span', null, 'Auto run'));
+
+    const autoMoveWrap = makeEl('label', { className: 'aiCheck', for: 'aiAutoMove' });
+    const autoMoveCb = makeEl('input', { id: 'aiAutoMove', type: 'checkbox' });
+    autoMoveCb.checked = state.autoMovePiece;
+    autoMoveWrap.appendChild(autoMoveCb);
+    autoMoveWrap.appendChild(makeEl('span', null, 'Auto move piece'));
+
+    const reloadBtn = makeEl('button', { type: 'button', className: 'aiBtn' }, 'Reload engine');
+
+    optRow.appendChild(autoRunWrap);
+    optRow.appendChild(autoMoveWrap);
+    optRow.appendChild(reloadBtn);
+
+    root.appendChild(statusRow);
+    root.appendChild(topRow);
+    root.appendChild(midRow);
+    root.appendChild(optRow);
+
+    botSel.addEventListener('change', () => {
+      state.botType = botSel.value;
+      syncVisibility();
+      connect();
+    });
+    tcSel.addEventListener('change', () => {
+      state.timeControl = tcSel.value;
+      if (state.botType === 'human') connect();
+    });
+    eloInput.addEventListener('change', () => {
+      const n = parseInt(eloInput.value, 10);
+      if (Number.isFinite(n) && n >= 400 && n <= 3200) {
+        state.targetElo = n;
+        if (state.botType === 'human' || state.botType === 'elo_simulator') connect();
+      } else {
+        eloInput.value = String(state.targetElo);
+        setStatus('ELO must be between 400 and 3200');
+      }
+    });
+    depthInput.addEventListener('change', () => {
+      const n = parseInt(depthInput.value, 10);
+      if (Number.isFinite(n) && n >= 1 && n <= 20) {
+        state.depth = n;
+        state.lastRequestedFen = null;
+        setStatus(`Depth set to ${n}`);
+      } else {
+        depthInput.value = String(state.depth);
+      }
+    });
+    delayInput.addEventListener('change', () => {
+      const n = parseFloat(delayInput.value);
+      if (Number.isFinite(n) && n >= 0.1 && n <= 30) state.delay = n;
+      else delayInput.value = String(state.delay);
+    });
+    autoRunCb.addEventListener('change', () => {
+      state.autoRun = autoRunCb.checked;
+      if (state.autoRun) state.lastRequestedFen = null;
+    });
+    autoMoveCb.addEventListener('change', () => {
+      state.autoMovePiece = autoMoveCb.checked;
+    });
+    reloadBtn.addEventListener('click', () => {
+      state.lastRequestedFen = null;
+      connect();
+    });
+
+    const host = (board.parentElement && board.parentElement.parentElement) || board.parentElement || document.body;
+    host.appendChild(root);
+
+    ui.root = root;
+    ui.statusText = statusText;
+    ui.spinner = spinner;
+    ui.eloWrap = eloWrap;
+    ui.tcWrap = tcWrap;
+    ui.delayWrap = delayWrap;
+    syncVisibility();
+  }
+
+  function poll() {
+    if (state.destroyed) return;
+    const board = document.querySelector('wc-chess-board');
+    if (!board || !board.game) return;
+    if (!ui.root) mountUi(board);
+
+    const game = board.game;
+    const myTurn = game.getTurn() === game.getPlayingAs();
+    const now = Date.now();
+    if (!myTurn && state.lastTurnWasMine) {
+      state.oppTurnStartMs = now;
+    } else if (myTurn && !state.lastTurnWasMine && state.oppTurnStartMs > 0) {
+      state.lastOppThinkMs = Math.min(600000, now - state.oppTurnStartMs);
+      state.oppTurnStartMs = 0;
+    }
+    state.lastTurnWasMine = myTurn;
+
+    if (!state.socket && !state.reconnectTimer) connect();
+    if (!state.autoRun || !myTurn || !state.canGo || state.isThinking) return;
+
+    const fen = game.getFEN();
+    if (fen === state.lastRequestedFen) return;
+
+    state.canGo = false;
+    const waitMs = state.botType === 'human' ? 60 : Math.round(state.delay * 1000);
+    state.runTimer = setTimeout(() => {
+      state.runTimer = null;
+      if (state.destroyed) return;
+      const g = getBoardGame();
+      if (!g || g.getTurn() !== g.getPlayingAs()) {
+        state.canGo = true;
+        return;
+      }
+      runEngine(state.depth);
+    }, waitMs);
+  }
+
+  const api = {
+    reloadChessEngine: () => {
+      state.lastRequestedFen = null;
+      connect();
+    },
+    runChessEngine: (d) => runEngine(Number.isFinite(d) ? Math.max(1, Math.min(20, d)) : state.depth),
+    destroy: () => {
+      state.destroyed = true;
+      if (state.pollTimer) clearInterval(state.pollTimer);
+      clearHighlights();
+      closeSocket();
+      if (ui.root) ui.root.remove();
+      if (styleEl.parentNode) styleEl.remove();
+    }
+  };
+
+  window.chessAIVars = state;
+  window.chessAIFunctions = api;
+  document.chessAIVars = state;
+  document.chessAIFunctions = api;
+
+  connect();
+  state.pollTimer = setInterval(poll, 120);
+})();
