@@ -224,7 +224,6 @@
     if (state.botType === 'defensive') return `${BASE_WS_URL}/ws/defensive`;
     if (state.botType === 'brilliant') return `${BASE_WS_URL}/ws/brilliant`;
     if (state.botType === 'draw_seeker') return `${BASE_WS_URL}/ws/draw_seeker`;
-    if (state.botType === 'elo_simulator') return `${BASE_WS_URL}/ws/elo_simulator?elo=${state.targetElo}`;
     if (state.botType === 'human') {
       return `${BASE_WS_URL}/ws/human?elo=${state.targetElo}&tc=${preset.tc}&base=${preset.base}&inc=${preset.inc}`;
     }
@@ -350,8 +349,7 @@
 
   function syncVisibility() {
     const isHuman = state.botType === 'human';
-    const needsElo = isHuman || state.botType === 'elo_simulator';
-    if (ui.eloWrap) ui.eloWrap.classList.toggle('aiHidden', !needsElo);
+    if (ui.eloWrap) ui.eloWrap.classList.toggle('aiHidden', !isHuman);
     if (ui.tcWrap) ui.tcWrap.classList.toggle('aiHidden', !isHuman);
     if (ui.delayWrap) ui.delayWrap.classList.toggle('aiHidden', isHuman);
   }
@@ -391,7 +389,6 @@
       ['aggressive', 'Aggressive'],
       ['defensive', 'Defensive'],
       ['brilliant', 'Brilliant'],
-      ['elo_simulator', 'ELO simulator'],
       ['draw_seeker', 'Draw seeker']
     ];
     for (let i = 0; i < bots.length; i++) {
@@ -480,7 +477,7 @@
       const n = parseInt(eloInput.value, 10);
       if (Number.isFinite(n) && n >= 400 && n <= 3200) {
         state.targetElo = n;
-        if (state.botType === 'human' || state.botType === 'elo_simulator') connect();
+        if (state.botType === 'human') connect();
       } else {
         eloInput.value = String(state.targetElo);
         setStatus('ELO must be between 400 and 3200');
