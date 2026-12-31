@@ -5,6 +5,7 @@
 
   const BASE_WS_URL = 'ws://localhost:8080';
   const START_PLACEMENT = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
+  const CLOCK_TEXT_RE = /^(?:\d{1,2}:\d{2}(?::\d{2})?(?:\.\d)?|\d{1,2}\.\d)$/;
   const TC_PRESETS = {
     bullet: { label: 'Bullet (1+0)', tc: 'bullet', base: 60, inc: 0 },
     bullet_2_1: { label: 'Bullet (2+1)', tc: 'bullet', base: 120, inc: 1 },
@@ -30,9 +31,11 @@
     runTimer: null,
     pollTimer: null,
     hlTimer: null,
+    clockEl: null,
     lastRequestedFen: null,
     lastPlacement: null,
     lastTurnWasMine: false,
+    ourTurnStartTs: 0,
     oppTurnStartMs: 0,
     lastOppThinkMs: 0,
     destroyed: false
@@ -147,18 +150,63 @@
   function parseClockMs(raw) {
     if (!raw) return null;
     const t = raw.trim();
-    const hms = t.match(/^(\d+):(\d{2}):(\d{2}(?:\.\d+)?)$/);
+    if (!CLOCK_TEXT_RE.test(t)) return null;
+    const hms = t.match(/^(\d{1,2}):(\d{2}):(\d{2}(?:\.\d)?)$/);
     if (hms) return (Number(hms[1]) * 3600 + Number(hms[2]) * 60 + Number(hms[3])) * 1000;
-    const ms = t.match(/^(\d+):(\d{2}(?:\.\d+)?)$/);
+    const ms = t.match(/^(\d{1,2}):(\d{2}(?:\.\d)?)$/);
     if (ms) return (Number(ms[1]) * 60 + Number(ms[2])) * 1000;
-    const sec = t.match(/^(\d+(?:\.\d+)?)$/);
+    const sec = t.match(/^(\d{1,2}\.\d)$/);
     return sec ? Number(sec[1]) * 1000 : null;
   }
 
+  function findBottomClockEl() {
+    if (state.clockEl && state.clockEl.isConnected && parseClockMs(state.clockEl.textContent) !== null) {
+      return state.clockEl;
+    }
+    const board = document.querySelector('wc-chess-board');
+    const game = board && board.game ? board.game : null;
+    const colorCls = game ? (game.getPlayingAs() === 1 ? '.clock-white' : '.clock-black') : '';
+    const selectors = [
+      '.clock-bottom .clock-time-monospace',
+      '.clock-bottom [data-cy="clock-time"]',
+      '[data-cy="clock-bottom"]',
+      '.board-layout-bottom .clock-time-monospace',
+      '.board-layout-bottom .clock-component',
+      '.board-layout-bottom [role="timer"]'
+    ];
+    if (colorCls) selectors.push(`${colorCls} .clock-time-monospace`, colorCls);
+
+    for (let i = 0; i < selectors.length; i++) {
+      const el = document.querySelector(selectors[i]);
+      if (el && parseClockMs(el.textContent) !== null) {
+        state.clockEl = el;
+        return el;
+      }
+    }
+
+    if (!board) return null;
+    const br = board.getBoundingClientRect();
+    const midY = br.top + br.height * 0.5;
+    const cands = document.querySelectorAll('[role="timer"], [class*="clock"], [id*="clock"], [data-cy*="clock"]');
+    let best = null;
+    let bestY = -Infinity;
+    for (let i = 0; i < cands.length; i++) {
+      const el = cands[i];
+      if (el.children.length > 0) continue;
+      if (parseClockMs(el.textContent) === null) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      if (r.top >= midY && r.top > bestY) {
+        bestY = r.top;
+        best = el;
+      }
+    }
+    state.clockEl = best;
+    return best;
+  }
+
   function readBottomClockMs() {
-    const el =
-      document.querySelector('.clock-bottom .clock-time-monospace') ||
-      document.querySelector('.board-layout-bottom [data-cy="clock-time"]');
+    const el = findBottomClockEl();
     return el ? parseClockMs(el.textContent) : null;
   }
 
@@ -288,10 +336,11 @@
       const rMatch = line.match(/remMs=(\d+)/);
       const uMatch = line.match(/usedMs=(\d+)/);
       const cMatch = line.match(/cat=([A-Za-z]+)/);
+      const srcMatch = line.match(/clockSrc=([a-z]+)/);
       const sMatch = line.match(/state=([A-Za-z]+)/);
       const bits = [];
       if (tMatch) bits.push(`Think ${formatMs(Number(tMatch[1]))}`);
-      if (rMatch) bits.push(`Clock ${formatMs(Number(rMatch[1]))}`);
+      if (rMatch) bits.push(`${srcMatch && srcMatch[1] === 'dom' ? 'DOM' : 'Est'} ${formatMs(Number(rMatch[1]))}`);
       if (uMatch) bits.push(`Used ${formatMs(Number(uMatch[1]))}`);
       if (cMatch) bits.push(cMatch[1]);
       if (sMatch && sMatch[1] !== 'normal') bits.push(sMatch[1]);
@@ -315,6 +364,7 @@
       state.reconnectAttempts = 0;
       state.lastRequestedFen = null;
       state.lastPlacement = null;
+      state.clockEl = null;
       send('ucinewgame');
       setStatus(`Ready (${state.botType})`);
     };
@@ -343,15 +393,18 @@
     if (placement === START_PLACEMENT && state.lastPlacement && state.lastPlacement !== START_PLACEMENT) {
       send('ucinewgame');
       state.lastOppThinkMs = 0;
+      state.clockEl = null;
     }
     state.lastPlacement = placement;
+
+    const nowTs = Date.now();
+    const startTs = state.ourTurnStartTs > 0 ? state.ourTurnStartTs : nowTs;
 
     if (state.botType === 'human') {
       const preset = TC_PRESETS[state.timeControl] || TC_PRESETS.blitz;
       const domClock = readBottomClockMs();
-      if (domClock !== null) {
-        send(`clock ${Math.round(domClock)} ${preset.inc * 1000} ${Math.round(state.lastOppThinkMs)}`);
-      }
+      const remArg = domClock === null ? -1 : Math.round(domClock);
+      send(`clock ${remArg} ${preset.inc * 1000} ${Math.round(state.lastOppThinkMs)} ${startTs} ${nowTs}`);
     }
     state.lastRequestedFen = fen;
     send(`position fen ${fen}`);
@@ -545,9 +598,15 @@
     const now = Date.now();
     if (!myTurn && state.lastTurnWasMine) {
       state.oppTurnStartMs = now;
-    } else if (myTurn && !state.lastTurnWasMine && state.oppTurnStartMs > 0) {
-      state.lastOppThinkMs = Math.min(600000, now - state.oppTurnStartMs);
-      state.oppTurnStartMs = 0;
+      state.ourTurnStartTs = 0;
+    } else if (myTurn && !state.lastTurnWasMine) {
+      state.ourTurnStartTs = now;
+      if (state.oppTurnStartMs > 0) {
+        state.lastOppThinkMs = Math.min(600000, now - state.oppTurnStartMs);
+        state.oppTurnStartMs = 0;
+      }
+    } else if (myTurn && state.ourTurnStartTs === 0) {
+      state.ourTurnStartTs = now;
     }
     state.lastTurnWasMine = myTurn;
 
@@ -559,7 +618,11 @@
     if (fen === state.lastRequestedFen) return;
 
     state.canGo = false;
-    const waitMs = state.botType === 'human' ? 20 : Math.round(state.delay * 1000);
+    if (state.botType === 'human') {
+      runEngine(state.depth);
+      return;
+    }
+    const waitMs = Math.round(state.delay * 1000);
     state.runTimer = setTimeout(() => {
       state.runTimer = null;
       if (state.destroyed) return;
@@ -594,5 +657,5 @@
   document.chessAIFunctions = api;
 
   connect();
-  state.pollTimer = setInterval(poll, 120);
+  state.pollTimer = setInterval(poll, 40);
 })();
