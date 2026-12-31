@@ -32,12 +32,14 @@
     pollTimer: null,
     hlTimer: null,
     clockEl: null,
+    oppClockEl: null,
     lastRequestedFen: null,
     lastPlacement: null,
     lastTurnWasMine: false,
     ourTurnStartTs: 0,
     oppTurnStartMs: 0,
     lastOppThinkMs: 0,
+    oppTotalUsedMs: 0,
     destroyed: false
   };
 
@@ -159,27 +161,34 @@
     return sec ? Number(sec[1]) * 1000 : null;
   }
 
-  function findBottomClockEl() {
-    if (state.clockEl && state.clockEl.isConnected && parseClockMs(state.clockEl.textContent) !== null) {
-      return state.clockEl;
-    }
+  function findClockEl(isTop) {
+    const cached = isTop ? state.oppClockEl : state.clockEl;
+    if (cached && cached.isConnected && parseClockMs(cached.textContent) !== null) return cached;
+
     const board = document.querySelector('wc-chess-board');
     const game = board && board.game ? board.game : null;
-    const colorCls = game ? (game.getPlayingAs() === 1 ? '.clock-white' : '.clock-black') : '';
+    const myColor = game ? game.getPlayingAs() : 1;
+    const colorCls = isTop
+      ? (myColor === 1 ? '.clock-black' : '.clock-white')
+      : (myColor === 1 ? '.clock-white' : '.clock-black');
+    const pos = isTop ? 'top' : 'bottom';
     const selectors = [
-      '.clock-bottom .clock-time-monospace',
-      '.clock-bottom [data-cy="clock-time"]',
-      '[data-cy="clock-bottom"]',
-      '.board-layout-bottom .clock-time-monospace',
-      '.board-layout-bottom .clock-component',
-      '.board-layout-bottom [role="timer"]'
+      `.clock-${pos} .clock-time-monospace`,
+      `.clock-${pos} [data-cy="clock-time"]`,
+      `[data-cy="clock-${pos}"]`,
+      `.board-layout-${pos} .clock-time-monospace`,
+      `.board-layout-${pos} .clock-component`,
+      `.board-layout-${pos} [role="timer"]`,
+      `${colorCls} .clock-time-monospace`,
+      colorCls
     ];
-    if (colorCls) selectors.push(`${colorCls} .clock-time-monospace`, colorCls);
+    const other = isTop ? state.clockEl : state.oppClockEl;
 
     for (let i = 0; i < selectors.length; i++) {
       const el = document.querySelector(selectors[i]);
-      if (el && parseClockMs(el.textContent) !== null) {
-        state.clockEl = el;
+      if (el && el !== other && parseClockMs(el.textContent) !== null) {
+        if (isTop) state.oppClockEl = el;
+        else state.clockEl = el;
         return el;
       }
     }
@@ -189,24 +198,25 @@
     const midY = br.top + br.height * 0.5;
     const cands = document.querySelectorAll('[role="timer"], [class*="clock"], [id*="clock"], [data-cy*="clock"]');
     let best = null;
-    let bestY = -Infinity;
+    let bestY = isTop ? Infinity : -Infinity;
     for (let i = 0; i < cands.length; i++) {
       const el = cands[i];
-      if (el.children.length > 0) continue;
+      if (el === other || el.children.length > 0) continue;
       if (parseClockMs(el.textContent) === null) continue;
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
-      if (r.top >= midY && r.top > bestY) {
+      if (isTop ? (r.bottom <= midY && r.top < bestY) : (r.top >= midY && r.top > bestY)) {
         bestY = r.top;
         best = el;
       }
     }
-    state.clockEl = best;
+    if (isTop) state.oppClockEl = best;
+    else state.clockEl = best;
     return best;
   }
 
-  function readBottomClockMs() {
-    const el = findBottomClockEl();
+  function readClockMs(isTop) {
+    const el = findClockEl(isTop);
     return el ? parseClockMs(el.textContent) : null;
   }
 
@@ -334,14 +344,14 @@
     if (line.startsWith('info string human ')) {
       const tMatch = line.match(/thinkMs=(\d+)/);
       const rMatch = line.match(/remMs=(\d+)/);
-      const uMatch = line.match(/usedMs=(\d+)/);
+      const oMatch = line.match(/oppRemMs=(\d+)/);
       const cMatch = line.match(/cat=([A-Za-z]+)/);
       const srcMatch = line.match(/clockSrc=([a-z]+)/);
       const sMatch = line.match(/state=([A-Za-z]+)/);
       const bits = [];
       if (tMatch) bits.push(`Think ${formatMs(Number(tMatch[1]))}`);
       if (rMatch) bits.push(`${srcMatch && srcMatch[1] === 'dom' ? 'DOM' : 'Est'} ${formatMs(Number(rMatch[1]))}`);
-      if (uMatch) bits.push(`Used ${formatMs(Number(uMatch[1]))}`);
+      if (oMatch) bits.push(`Opp ${formatMs(Number(oMatch[1]))}`);
       if (cMatch) bits.push(cMatch[1]);
       if (sMatch && sMatch[1] !== 'normal') bits.push(sMatch[1]);
       if (bits.length) setStatus(bits.join(' | '));
@@ -365,6 +375,8 @@
       state.lastRequestedFen = null;
       state.lastPlacement = null;
       state.clockEl = null;
+      state.oppClockEl = null;
+      state.oppTotalUsedMs = 0;
       send('ucinewgame');
       setStatus(`Ready (${state.botType})`);
     };
@@ -393,7 +405,9 @@
     if (placement === START_PLACEMENT && state.lastPlacement && state.lastPlacement !== START_PLACEMENT) {
       send('ucinewgame');
       state.lastOppThinkMs = 0;
+      state.oppTotalUsedMs = 0;
       state.clockEl = null;
+      state.oppClockEl = null;
     }
     state.lastPlacement = placement;
 
@@ -402,9 +416,12 @@
 
     if (state.botType === 'human') {
       const preset = TC_PRESETS[state.timeControl] || TC_PRESETS.blitz;
-      const domClock = readBottomClockMs();
-      const remArg = domClock === null ? -1 : Math.round(domClock);
-      send(`clock ${remArg} ${preset.inc * 1000} ${Math.round(state.lastOppThinkMs)} ${startTs} ${nowTs}`);
+      const myDom = readClockMs(false);
+      const oppDom = readClockMs(true);
+      const remArg = myDom === null ? -1 : Math.round(myDom);
+      const oppRemArg = oppDom === null ? -1 : Math.round(oppDom);
+      const oppUsedArg = Math.round(state.oppTotalUsedMs);
+      send(`clock ${remArg} ${preset.inc * 1000} ${Math.round(state.lastOppThinkMs)} ${startTs} ${nowTs} ${oppRemArg} ${oppUsedArg}`);
     }
     state.lastRequestedFen = fen;
     send(`position fen ${fen}`);
@@ -602,7 +619,9 @@
     } else if (myTurn && !state.lastTurnWasMine) {
       state.ourTurnStartTs = now;
       if (state.oppTurnStartMs > 0) {
-        state.lastOppThinkMs = Math.min(600000, now - state.oppTurnStartMs);
+        const oppMs = Math.min(600000, now - state.oppTurnStartMs);
+        state.lastOppThinkMs = oppMs;
+        state.oppTotalUsedMs += oppMs;
         state.oppTurnStartMs = 0;
       }
     } else if (myTurn && state.ourTurnStartTs === 0) {
